@@ -887,6 +887,37 @@ async function importCerts(file){
   if(add)toast("Isi TPC setiap kes: tekan Ubah pada senarai kes");
  }catch(e){MS.busy2="";render();toast("Senarai tak dapat dibaca. Pastikan ia PDF Certificate Listing dari PruBSN.")}
 }
+async function ocrProd(file){
+ const code=String((S.av&&S.av.code)||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+ if(!code){toast("Isi agent code di tab Profil dulu");return}
+ MS.ocr="Membaca screenshot… (kali pertama ambil masa)";MS.ocrMsg="";render();
+ let w=null;
+ try{
+  if(!window.Tesseract)await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@7/dist/tesseract.min.js");
+  w=await Tesseract.createWorker("eng");await w.setParameters({tessedit_pageseg_mode:"11"});
+  const {data}=await w.recognize(file,{},{blocks:true});
+  const W=[];for(const b of data.blocks||[])for(const pa of b.paragraphs)for(const l of pa.lines)for(const x of l.words)W.push({t:x.text,x0:x.bbox.x0,y0:x.bbox.y0,x1:x.bbox.x1,y1:x.bbox.y1});
+  const norm=t=>t.toUpperCase().replace(/O/g,"0").replace(/[^A-Z0-9]/g,"");
+  let best=[];
+  for(const c of W.filter(x=>norm(x.t).includes(code))){const cy=(c.y0+c.y1)/2,hh=c.y1-c.y0;
+   const nums=W.filter(x=>Math.abs((x.y0+x.y1)/2-cy)<hh*1.5&&x.x0>c.x1&&/^-?[\d,]+\.\d{2}$/.test(x.t)).sort((a,b)=>a.x0-b.x0).map(x=>+x.t.replace(/,/g,""));
+   if(nums.length>best.length)best=nums}
+  const all=W.map(x=>x.t).join(" ");
+  if(best.length<8)throw new Error(best.length?"part":"code");
+  const n=best.slice(-8),MM={Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
+  const dm=/as of (\d{1,2})-([A-Za-z]{3})-(\d{4})/i.exec(all);
+  const asOf=dm&&MM[dm[2][0].toUpperCase()+dm[2].slice(1,3).toLowerCase()]?`${dm[3]}-${String(MM[dm[2][0].toUpperCase()+dm[2].slice(1,3).toLowerCase()]).padStart(2,"0")}-${dm[1].padStart(2,"0")}`:TODAY();
+  const old=PROD();
+  MS.ocrSnap={asOf,rank:old&&old.rank||"",mtd:{single:n[0],cases:n[1],c1800:n[2],tpc:n[3]},ytd:{single:n[4],cases:n[5],c1800:n[6],tpc:n[7]}};
+  const warn=[];if(/\bwithout\b/i.test(all+" "+(data.text||"")))warn.push("Screenshot ni <b>tanpa repricing</b>. Snapshot sepatutnya guna skrin <b>with Repricing</b>.");
+  if(/\(\s*P\s*TPC/i.test(all+" "+(data.text||"")))warn.push("Screenshot ni skrin <b>P TPC</b>, bukan Agent TPC biasa.");
+  MS.ocrMsg=`✅ Angka diisi dari screenshot${dm?` (as of ${dm[1]}-${dm[2]}-${dm[3]})`:""}. <b>Semak setiap kotak</b>, betulkan kalau ada yang salah, kemudian tekan Simpan snapshot.${warn.length?"<br>⚠️ "+warn.join(" "):""}`;
+  MS.editP=true;snd("coin");
+ }catch(e){
+  MS.ocrMsg=e&&e.message==="code"?"❌ Kod agent "+esc(code)+" tak jumpa dalam screenshot. Pastikan baris anda nampak jelas dan agent code di Profil betul.":e&&e.message==="part"?"❌ Sebahagian angka tak dapat dibaca. Cuba screenshot yang lebih jelas (jangan zoom out terlalu kecil), atau isi manual.":"❌ Screenshot tak dapat dibaca. Pastikan ada internet (kali pertama), atau isi manual di bawah.";
+  MS.editP=true;
+ }finally{try{w&&await w.terminate()}catch(e){}MS.ocr="";render()}
+}
 function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 async function importPdf(file){
  MS.busy="Membaca report…";render();
@@ -1069,7 +1100,7 @@ function perfCard(){const R=S.perf;if(!R)return"";
  return `<div class="card"><h2>Laporan rasmi PruBSN</h2><p class="note" style="margin-top:0">As of ${dlabel(R.asOf)} · semua angka dari skrin My Sales Performance</p><div class="tbl"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="text-align:left">Metrik</th><th style="text-align:right">MTD</th><th style="text-align:right">YTD</th></tr></thead><tbody>${R.rows.map(r=>`<tr style="border-top:1px solid var(--line)"><td style="padding:6px 0">${esc(r[0])}</td><td style="text-align:right">${r[1]==null?"–":(+r[1]).toLocaleString("en-MY",{maximumFractionDigits:2})}</td><td style="text-align:right">${r[2]==null?"–":(+r[2]).toLocaleString("en-MY",{maximumFractionDigits:2})}</td></tr>`).join("")}</tbody></table></div>${R.note?`<p class="note">${esc(R.note)}</p>`:""}</div>`}
 function prodCard(){return prodCard0()+perfCard()}
 function prodCard0(){const P=PROD(),hist=snapsSorted().reverse();
- const form=s=>`<form class="grid" data-form="prod">
+ const form=s=>`<div style="margin-bottom:10px"><label class="btn pri filebtn">${MS.ocr?esc(MS.ocr):"📷 Isi automatik dari screenshot"}<input type="file" id="ocrf" accept="image/*" ${MS.ocr?"disabled":""}></label>${MS.ocrMsg?`<p class="note">${MS.ocrMsg}</p>`:`<p class="note">Screenshot skrin <b>Agent Total Production Credit (with Repricing)</b> dari portal PruBSN. Pastikan baris kod agent anda nampak jelas. Angka akan diisi sendiri; semak sebelum simpan.</p>`}</div><form class="grid" data-form="prod">
  <div><label>As at</label><input name="asOf" type="date" value="${esc(s?s.asOf:TODAY())}" required></div><div><label>Rank dalam unit</label><input name="rank" inputmode="numeric" value="${s&&s.rank||""}"></div>
  <div><label>TPC (YTD)</label><input name="ytpc" inputmode="decimal" value="${s?s.ytd.tpc:""}" required></div><div><label>Net cases (YTD)</label><input name="ycases" inputmode="decimal" value="${s?s.ytd.cases:""}" required></div>
  <div><label>Net cases 1800 (YTD)</label><input name="yc18" inputmode="decimal" value="${s?s.ytd.c1800:""}"></div><div><label>Single contribution (YTD)</label><input name="ysing" inputmode="decimal" value="${s?s.ytd.single:""}"></div>
@@ -1077,7 +1108,7 @@ function prodCard0(){const P=PROD(),hist=snapsSorted().reverse();
  <div><label>Net cases 1800 (MTD)</label><input name="mc18" inputmode="decimal" value="${s?s.mtd.c1800:""}"></div><div><label>Single contribution (MTD)</label><input name="msing" inputmode="decimal" value="${s?s.mtd.single:""}"></div>
  <div class="full"><button class="btn pri">Simpan snapshot</button> <button class="btn" type="button" data-act="cancelP">Batal</button></div></form>
  <p class="note">Salin dari skrin Agent Total Production Credit (with Repricing). Snapshot dengan tarikh sama akan diganti.</p>`;
- if(MS.editP||!P)return `<div class="card"><h2>${P?"Snapshot production baru":"Production rasmi"}</h2>${P?"":`<p class="note" style="margin-top:0">Belum ada snapshot. Masukkan angka dari skrin production PruBSN.</p>`}${form(null)}</div>`;
+ if(MS.editP||!P)return `<div class="card"><h2>${P?"Snapshot production baru":"Production rasmi"}</h2>${P?"":`<p class="note" style="margin-top:0">Belum ada snapshot. Masukkan angka dari skrin production PruBSN.</p>`}${form(MS.ocrSnap||null)}</div>`;
  const pw=S.quals.find(q=>q.m==="tpc");const left=pw?Math.max(0,pw.t-qv(pw)):0,avg=P.ytd.cases?P.ytd.tpc/P.ytd.cases:0;
  return `<div class="card"><div class="hrow"><h2 style="margin:0">Production rasmi</h2><span class="pill" style="background:var(--sky)">As at ${dlabel(P.asOf)}</span></div>
  ${P.rank?`<div class="cap" style="margin:10px 0">Rank #${P.rank} dalam unit ${esc(P.unit||"")}. Teruskan!</div>`:""}
@@ -1088,8 +1119,8 @@ function prodCard0(){const P=PROD(),hist=snapsSorted().reverse();
 
 /* ---------- BACKUP ---------- */
 async function giveFile(name,data,type){
- try{const b=new Blob([data],{type:type||(name.endsWith(".csv")?"text/csv":"application/json")}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},1500);toast("Fail dimuat turun: "+name);return}catch(e){}
  try{const c=window.claude;const dl=c&&c.use?await c.use("downloads"):null;if(dl){await dl.save({filename:name,data});toast("Fail disediakan: "+name);return}}catch(e){}
+ try{const b=new Blob([data],{type:type||(name.endsWith(".csv")?"text/csv":"application/json")}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},1500);toast("Fail dimuat turun: "+name);return}catch(e){}
  try{await navigator.clipboard.writeText(data);toast("Muat turun tak tersedia di sini. Data disalin ke clipboard.")}catch(e){toast("Tak dapat muat turun atau salin fail.")}
 }
 const csvQ=v=>{const s=String(v??"");return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
@@ -1245,7 +1276,7 @@ document.addEventListener("click",e=>{
  if(t.dataset.pg){const k=t.dataset.pg;MS[k].p=Math.max(0,+t.dataset.to);$("fl-"+k).innerHTML=fypList(k);snd("tap");return}
  if(t.dataset.mopen){MS.open[t.dataset.mopen]=!MS.open[t.dataset.mopen];snd("tap");render();return}
  if(t.dataset.act==="clrChk"){S.fyp.chk=[];snd("down");commit();return}
- if(t.dataset.act==="editP"||t.dataset.act==="cancelP"){MS.editP=t.dataset.act==="editP";snd("tap");render();return}
+ if(t.dataset.act==="editP"||t.dataset.act==="cancelP"){MS.editP=t.dataset.act==="editP";MS.ocrSnap=null;MS.ocrMsg="";snd("tap");render();return}
  if(t.dataset.act==="expJson"){giveFile(`myvb-backup-${TODAY()}.json`,JSON.stringify(S,null,1));return}
  if(t.dataset.act==="expCsv"){giveFile(`myvb-kes-${TODAY()}.csv`,casesCsv());return}
  if(t.dataset.act==="expDays"){giveFile(`myvb-aktiviti-${TODAY()}.csv`,daysCsv());return}
@@ -1289,6 +1320,7 @@ document.addEventListener("change",async e=>{
  if(e.target.dataset.pn){const k=e.target.dataset.pn;MS[k].n=+e.target.value;MS[k].p=0;$("fl-"+k).innerHTML=fypList(k);return}
  if(e.target.dataset.uchk!==undefined){const i=+e.target.dataset.uchk,s=new Set(S.fyp.chk||[]);e.target.checked?s.add(i):s.delete(i);S.fyp.chk=[...s];snd(e.target.checked?"coin":"down");const y=window.scrollY;commit();window.scrollTo(0,y);return}
  if(e.target.id==="fypf"&&e.target.files[0]){importPdf(e.target.files[0]);return}
+ if(e.target.id==="ocrf"&&e.target.files[0]){ocrProd(e.target.files[0]);return}
  if(e.target.id==="impJson"&&e.target.files[0]){try{restoreFrom(JSON.parse(await e.target.files[0].text()),e.target.files[0].name)}catch(err){toast("Fail backup tak sah.")}return}
  if(e.target.id==="persf"&&e.target.files.length){importPersist([...e.target.files]);return}
  if(e.target.id==="certf"&&e.target.files[0]){importCerts(e.target.files[0]);return}
@@ -1313,7 +1345,7 @@ document.addEventListener("submit",e=>{
  if(k==="target"){const y=pd(view).getFullYear(),M=mon(y),tp=num(d.tpc),cs=Math.round(num(d.cases)),ko=num(d.kom);
   M.forEach((x,i)=>{x.tpc=Math.floor(tp/12)+(i<Math.round(tp)%12?1:0);x.cases=Math.floor(cs/12)+(i<cs%12?1:0);x.kom=Math.round(ko/12)});S.rate=num(d.rate);editT=false;commit();snd("party");toast("Target "+y+" disimpan. Jom kejar!")}
  if(k==="who"){S.av.full=d.full.trim();S.av.code=d.code.trim().toUpperCase();S.av.aid=d.aid.trim();commit();snd("coin");toast("Maklumat disimpan")}
- if(k==="prod"){const old=PROD();S.snaps=(S.snaps||[]).filter(s=>s.asOf!==d.asOf);S.snaps.push({id:uid(),asOf:d.asOf,rank:Math.round(num(d.rank))||0,unit:old&&old.unit||"",ytd:{tpc:num(d.ytpc),cases:num(d.ycases),c1800:num(d.yc18),single:num(d.ysing)},mtd:{tpc:num(d.mtpc),cases:num(d.mcases),c1800:num(d.mc18),single:num(d.msing)}});MS.editP=false;commit();snd("party");toast("Snapshot production disimpan")}
+ if(k==="prod"){const old=PROD();S.snaps=(S.snaps||[]).filter(s=>s.asOf!==d.asOf);S.snaps.push({id:uid(),asOf:d.asOf,rank:Math.round(num(d.rank))||0,unit:old&&old.unit||"",ytd:{tpc:num(d.ytpc),cases:num(d.ycases),c1800:num(d.yc18),single:num(d.ysing)},mtd:{tpc:num(d.mtpc),cases:num(d.mcases),c1800:num(d.mc18),single:num(d.msing)}});MS.editP=false;MS.ocrSnap=null;MS.ocrMsg="";commit();snd("party");toast("Snapshot production disimpan")}
  if(k==="ecase"){const c=S.cases.find(x=>x.id===f.dataset.id);if(c){c.date=d.date||c.date;c.plan=d.plan.trim();c.tpc=num(d.tpc);c.fyp=num(d.fyp);c.kom=num(d.kom);c.aci=num(d.aci);c.status=d.status}editCase=null;commit();snd("coin");toast("Kes dikemas kini")}
  if(k==="fypo"){S.fyp.oc=d.oc.trim();S.fyp.ou=d.ou.trim();commit();toast("Disimpan")}
  if(k==="reward"){S.rewards.push({id:uid(),n:d.n.trim(),c:Math.max(1,Math.round(num(d.c)))});snd("tap");commit()}
