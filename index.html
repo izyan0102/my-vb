@@ -399,6 +399,9 @@ function monthAct(y,i){const sp=SPY(y);
 function qv(q){if(q.m==="fyp"&&REPORT)return fypHead().c;{const sp=SPY(q.a.slice(0,4));if(q.m==="tpc"&&sp&&sp.total)return sp.total}const P=snapIn(q.a.slice(0,4));if(q.m==="tpc"&&P&&P.asOf>=q.a&&P.asOf<=q.b&&q.a.slice(0,4)===P.asOf.slice(0,4))return P.ytd.tpc+after(q.a,q.b,"tpc",P);return sumCases(q.a,q.b,q.m)}
 function fypHead(){const s=a=>a.reduce((t,x)=>t+x,0);const c=num(S.fyp.oc)||s(REPORT.c.map(x=>x[6])),u=num(S.fyp.ou)||s(REPORT.u.map(x=>x[8]));const chk=s((S.fyp.chk||[]).map(i=>(REPORT.u[i]||[])[8]||0));return{c,u,chk}}
 const SEED_CONTESTS=[
+ {id:"pbtb_100m_dec26",kind:"percase",code:"PBTB 100M Missions YES",n:"100 Million Missions: YES! (Command & Conquer)",a:"2026-12-01",b:"2026-12-14",prize:"Cash tanpa had ikut bilangan kes",
+  note:"Terbuka kepada semua agent. Kes NB: ACI RM1,800 ke atas = 1 kes, bawah RM1,800 = 0.5 kes. Endorsement: ACI RM1,800 = 1 kes, minimum RM900 = 0.5 kes. Jumlah kes dibundarkan ke bawah. Single contribution dan PSA tidak dikira (PRUAllocator dikira 100% Takaful). Dipantau untuk CFI hingga 28 Feb 2027. Lead MEMC = lead Medik Ekstra Mudah Cover dari syarikat.",
+  weeks:[{l:"Week 1: Strike Your Target!",a:"2026-12-01",b:"2026-12-07",r1:100,r2:50,v1:null,v2:null},{l:"Week 2: Final Strike!",a:"2026-12-08",b:"2026-12-14",r1:50,r2:25,v1:null,v2:null}],req:[]},
  {id:"acc27a",kind:"paths",code:"PBTB_ACC2026_27a",n:"PruBSN Booster 4.0: Catch Up to Cherating",a:"2026-10-01",b:"2026-11-30",prize:"Jemputan 3D2N PruBSN Booster 4.0 Experiential Learning, Cherating",
   note:"Pilih mana-mana satu laluan. Catch-up hanya untuk yang tak capai checkpoint Oktober. Angka auto ikut kes dalam app; betulkan ikut rekod rasmi kalau perlu.",
   paths:[{n:"Normal ikut kes",cp:[{l:"Oktober",a:"2026-10-01",b:"2026-10-31",m:"cases",t:3,v:null},{l:"November",a:"2026-11-01",b:"2026-11-30",m:"cases",t:3,v:null}]},
@@ -428,7 +431,8 @@ function fyTpc(y){y=String(y||new Date().getFullYear());const P=snapIn(y);return
 function tierInfo(c){const st=c.v!=null&&c.v!==""?+c.v:valIn(c.a,c.b,"tpc"),fy=fyTpc();let si=-1;STRIKES.forEach((x,i)=>{if(st>=x)si=i});
  let ri=0;RANKT.forEach((r,i)=>{if(fy>=r.min)ri=i});const rew=si>=0?RANKT[ri].r[si]:0;return{st,fy,si,ri,rew}}
 function pathOk(c){return c.paths.some(p=>p.cp.every(x=>cpVal(x)>=x.t))}
-function cdone(c){if(c.kind==="paths")return pathOk(c)&&(c.req||[]).every(r=>r.done);if(c.kind==="tier")return tierInfo(c).rew>0;return cprog(c)>=c.t}
+function pcInfo(c){let tot=0;const W=(c.weeks||[]).map(w=>{const auto=valIn(w.a,w.b,"cases"),has=(w.v1!=null&&w.v1!=="")||(w.v2!=null&&w.v2!==""),k1=+w.v1||0,k2=+w.v2||0,cash=has?k1*w.r1+k2*w.r2:auto*w.r2;tot+=cash;return Object.assign({},w,{auto,has,k1,k2,cash})});return{W,tot}}
+function cdone(c){if(c.kind==="percase")return TODAY()>c.b&&pcInfo(c).tot>0;if(c.kind==="paths")return pathOk(c)&&(c.req||[]).every(r=>r.done);if(c.kind==="tier")return tierInfo(c).rew>0;return cprog(c)>=c.t}
 function cprog(c){return c.m==="manual"?(c.p||0):sumCases(c.a,c.b,c.m)}
 function streakInfo(){
  const ks=Object.keys(S.days).filter(k=>pts(k)>0).sort();let bonus=0,c=0;
@@ -520,7 +524,8 @@ function bump(id,n){
 function floatAt(g){const e=document.createElement("span");e.className="float";e.textContent="+"+g+" coins";const c=$("hCoins").getBoundingClientRect();e.style.left=(c.left-10)+"px";e.style.top=(c.bottom+4)+"px";document.body.appendChild(e);setTimeout(()=>e.remove(),950)}
 
 function contestSummary(){return (()=>{const act=S.contests.filter(c=>c.b>=TODAY());if(!act.length)return"";return `<div class="card"><div class="hrow"><h2 style="margin:0">Contest aktif</h2><button class="btn" data-goto="reward" data-sub="contest">Lihat semua</button></div>${act.map(c=>{const d=Math.ceil((pd(c.b)-pd(TODAY()))/864e5),ok=cdone(c),half=c.kind==="paths"&&pathOk(c);let nx="";
-  if(c.kind==="tier"){const I=tierInfo(c),n=STRIKES.find(x=>x>I.st);nx=I.rew?`Anggaran ${rm(I.rew)}`:n?`Lagi ${rm(n-I.st)} ke strike ${n/1000}k`:""}
+  if(c.kind==="percase")nx="Anggaran cash "+rm(pcInfo(c).tot);
+  else if(c.kind==="tier"){const I=tierInfo(c),n=STRIKES.find(x=>x>I.st);nx=I.rew?`Anggaran ${rm(I.rew)}`:n?`Lagi ${rm(n-I.st)} ke strike ${n/1000}k`:""}
   else if(c.kind==="paths"){if(half&&!ok)nx="Production lepas, tanda syarat lain";else if(!ok){const cp=c.paths[0].cp.find(x=>cpVal(x)<x.t);if(cp)nx=`${cp.l}: ${cp.m==="tpc"?rm(cpVal(cp))+" / "+rm(cp.t):cpVal(cp)+" / "+cp.t+" kes"}`}}
   return `<div class="tr"><div class="trh"><b>${esc(c.n)}</b><span class="pill" style="background:${ok?"var(--r2)":half?"#e5a400":"var(--r3)"}">${ok?"Achieved":d+" hari"}</span></div><div class="note">${esc(nx)}</div></div>`}).join("")}</div>`})()}
 function trackCard(){
@@ -1014,6 +1019,11 @@ function contestRich(c){
  if(c.kind==="paths"){const anyOk=pathOk(c);body=c.paths.map((p,pi)=>{const ok=p.cp.every(x=>cpVal(x)>=x.t),off=anyOk&&!ok;
   return `<div class="tr" style="${off?"opacity:.45;text-decoration:line-through":""}"><div class="trh"><b>${esc(p.n)}</b>${ok?`<span class="pill" style="background:var(--r2)">Lepas</span>`:off?`<span class="pill" style="background:var(--mut)">Tak perlu</span>`:""}</div>${p.cp.map((x,ci)=>{const v=cpVal(x),okc=v>=x.t,man=x.v!=null&&x.v!=="";
    return `<div class="trh" style="margin-top:6px"><span>${okc?"✓":"○"} ${esc(x.l)}: <b>${f(x.m,v)}</b> <small class="note">/ ${f(x.m,x.t)}${man?" · manual":""}</small></span><input data-cpv="${esc(c.id)}|${pi}|${ci}" value="${man?x.v:""}" placeholder="auto" inputmode="decimal" aria-label="Betulkan angka ${esc(x.l)}" style="width:92px;min-height:36px;padding:4px 8px"></div><div class="prog"><i style="width:${Math.min(100,v/x.t*100)}%;background:${okc?"var(--r2)":"var(--sky)"}"></i></div>`}).join("")}</div>`}).join("")}
+ if(c.kind==="percase"){const I=pcInfo(c),inp=(wi,k,v)=>`<input data-pcv="${esc(c.id)}|${wi}|${k}" value="${v!=null&&v!==""?v:""}" placeholder="0" inputmode="decimal" style="width:80px;min-height:36px;padding:4px 8px">`;
+  body=`<div class="kv"><div style="background:var(--sun);color:#3b2a00"><span class="num">${rm(I.tot)}</span><small style="color:#5c4300">Anggaran cash semua minggu</small></div></div>`+I.W.map((w,wi)=>`<div class="tr"><div class="trh"><b>${esc(w.l)}</b><span class="pill" style="background:${TODAY()>w.b?"var(--mut)":TODAY()<w.a?"var(--r1)":"var(--r3)"}">${dlabel(w.a)} – ${dlabel(w.b)}</span></div>
+   <div class="note">RM${w.r1} sekes lead MEMC · RM${w.r2} sekes lead bukan MEMC. App kira <b>${w.auto} kes</b> dalam tempoh ni.</div>
+   <div class="trh" style="margin-top:6px"><span>Kes dari lead MEMC</span>${inp(wi,1,w.v1)}</div><div class="trh" style="margin-top:6px"><span>Kes dari lead bukan MEMC</span>${inp(wi,2,w.v2)}</div>
+   <div class="note" style="margin-top:4px">Cash minggu ni: <b>${rm(w.cash)}</b>${w.has?"":" (anggaran: semua kes dikira lead bukan MEMC; isi pecahan di atas)"}</div></div>`).join("")}
  if(c.kind==="tier"){const I=tierInfo(c),R=RANKT[I.ri],nx=STRIKES.find(x=>x>I.st),nri=RANKT[I.ri+1];
   body=`<div class="kv"><div style="background:var(--sun);color:#3b2a00"><span class="num">${rm(I.rew)}</span><small style="color:#5c4300">Anggaran ganjaran sekarang</small></div><div><span class="num">${rm(I.st)}</span><small>PTPC Nov–Dis (anggaran)</small></div><div><span class="num">${R.n}</span><small>Rank ikut TPC FY2026 ${rm(I.fy)}</small></div><div><span class="num">${I.si>=0?STRIKES[I.si]/1000+"k":"Belum"}</span><small>Strike dicapai</small></div></div>
   <div class="trh" style="margin-top:10px"><span class="note">Betulkan PTPC Nov–Dis (kosong = auto)</span><input data-tierv="${esc(c.id)}" value="${c.v!=null&&c.v!==""?c.v:""}" placeholder="auto" inputmode="decimal" style="width:110px;min-height:36px;padding:4px 8px" aria-label="PTPC Nov-Dis"></div>
@@ -1315,6 +1325,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("change",async e=>{
  if(e.target.dataset.cpv!==undefined){const[id,pi,ci]=e.target.dataset.cpv.split("|"),c=S.contests.find(x=>x.id===id);if(c){const was=cdone(c);c.paths[+pi].cp[+ci].v=e.target.value.trim()===""?null:num(e.target.value);commit();if(!was&&cdone(c))celebrate("Contest achieved!",`${c.n}: syarat dah lepas. Well done!`,["+200 coins"]);else snd("tap")}return}
+ if(e.target.dataset.pcv!==undefined){const[id,wi,k]=e.target.dataset.pcv.split("|"),c=S.contests.find(x=>x.id===id);if(c&&c.weeks&&c.weeks[+wi]){c.weeks[+wi]["v"+k]=e.target.value.trim()===""?null:num(e.target.value);commit();snd("tap")}return}
  if(e.target.dataset.tierv!==undefined){const c=S.contests.find(x=>x.id===e.target.dataset.tierv);if(c){c.v=e.target.value.trim()===""?null:num(e.target.value);commit();snd("tap")}return}
  if(e.target.dataset.creq!==undefined){const[id,i]=e.target.dataset.creq.split("|"),c=S.contests.find(x=>x.id===id);if(c){const was=cdone(c);c.req[+i].done=e.target.checked;commit();if(!was&&cdone(c))celebrate("Contest achieved!",`${c.n}: semua syarat lengkap. Well done!`,["+200 coins"]);else snd(e.target.checked?"coin":"down")}return}
  if(e.target.dataset.pn){const k=e.target.dataset.pn;MS[k].n=+e.target.value;MS[k].p=0;$("fl-"+k).innerHTML=fypList(k);return}
