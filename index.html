@@ -640,7 +640,7 @@ function rDash(){
   ${tile("TPC tahun ini",nf(Y.A.tpc),Y.T.tpc?`${Math.floor(pc(Y.A.tpc,Y.T.tpc))}% · baki ${nf(bal)}`:"Target belum diset",["prod"],bar(Y.A.tpc,Y.T.tpc,"var(--sun)"))}
   ${tile("Kes tahun ini",nf(Y.A.cases),Y.T.cases?`Target ${nf(Y.T.cases)}`:"Target belum diset",["prod"],bar(Y.A.cases,Y.T.cases,"var(--coral)"))}
   ${mq?tile(esc(mq.n)+" (FYP)",`${Math.floor(pc(mv,mq.t))}%`,REPORT?`${rm(mv)} / ${rm(mq.t)}`:"Import report FYP di tab MDRT",["mdrt"],bar(mv,mq.t,"#ff6f61")):""}
-  ${(()=>{const ps=persSum();return ps?tile("Persistency 1st year",ps.rates.y1.toFixed(2)+"%",`${ps.rates.y1>=85?"✓":"✗"} syarat 85% · current ${ps.rates.cur.toFixed(1)}%`,["prod","pers"],bar(ps.rates.y1,100,ps.rates.y1>=85?"var(--r2)":"var(--r0)")):""})()}
+  ${(()=>{const ps=persSum();return ps?tile("Persistency 1st year",ps.rates.y1.toFixed(2)+"%",`${ps.rates.y1>=85?"✓":"✗"} syarat 85% · current ${ps.rates.cur.toFixed(1)}%`,["prod","pers"],bar(ps.rates.y1,100,ps.rates.y1>=85?"var(--r2)":"var(--r0)")):tile("Persistency 1st year","–","Import report persistency di tab Jualan",["prod"],"")})()}
   ${tile("Wallet "+y,rm(wal),S.money.some(x=>x.type==="kompaid")?`Komisen klien ${y} + cash`:`Anggaran komisen + cash`,["reward","wallet"])}
   ${tile("Coins",co.toLocaleString("en-MY"),"Tebus di GOrewards",["reward","rewards"])}
   ${tile("Pokok keluarga",`${Math.min(100,CASES().filter(c=>c.date.startsWith(String(y))).length)}/100`,"Kes direkod tahun ini",["prod"])}
