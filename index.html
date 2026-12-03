@@ -620,6 +620,7 @@ function rDash(){
  if(wkday(t)&&p<44)F.push(["var(--r0)","VB",`Lagi <b>${44-p} points</b> hari ni untuk Wealth Planner${(S.days[t]||{}).vb3?"":" · mulakan dengan 1 sales presentation"}.`]);
  else if(p>=44)F.push(["var(--r2)","✓",`Target VB hari ni dah capai (${p} points). Teruskan!`]);
  if(bal&&Y.T.tpc)F.push(["var(--sky)","TPC",`Balance To Go ${tpcF(bal)}: lebih kurang <b>${tpcF(perDay)} sehari kerja</b> (${wdLeft} hari kerja lagi).`]);
+ if(S.hpfb){const I=hpfbInfo();if(I&&I.nx&&I.gap<=20000)F.push(["var(--sky)","H",`HPFB: lagi <b>${nf(I.gap)}</b> Nett NBACI ke tier ${I.nx[0]/1000}K (${I.nx[1]}%).${!I.ok1&&!I.ok2?" Jaga persistency juga.":""}`])}
  for(const c of S.contests.filter(c=>c.b>=t&&!cdone(c)).sort((a,b)=>a.b.localeCompare(b.b)).slice(0,2)){const d=Math.ceil((pd(c.b)-pd(t))/864e5);
   const half=c.kind==="paths"&&pathOk(c);F.push(["#e5a400","!",`<b>${esc(c.n)}</b> tamat dalam ${d} hari${half?": production dah lepas, lengkapkan syarat lain.":"."}`])}
  {const ps=persSum();if(ps&&PERS&&PERS.y1){const n=persGroups("y1").filter(g=>g.pers<g.modal&&/laps|force/i.test(g.status)).length;if(n)F.push(["#e5a400","%",`${n} sijil 1st year persistency belum dibayar. Follow-up di Jualan → Persistency (1st year ${ps.rates.y1.toFixed(2)}%).`])}
@@ -1108,7 +1109,21 @@ function rProd(){
 
 function perfCard(){const R=S.perf;if(!R)return"";
  return `<div class="card"><h2>Laporan rasmi PruBSN</h2><p class="note" style="margin-top:0">As of ${dlabel(R.asOf)} · semua angka dari skrin My Sales Performance</p><div class="tbl"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="text-align:left">Metrik</th><th style="text-align:right">MTD</th><th style="text-align:right">YTD</th></tr></thead><tbody>${R.rows.map(r=>`<tr style="border-top:1px solid var(--line)"><td style="padding:6px 0">${esc(r[0])}</td><td style="text-align:right">${r[1]==null?"–":(+r[1]).toLocaleString("en-MY",{maximumFractionDigits:2})}</td><td style="text-align:right">${r[2]==null?"–":(+r[2]).toLocaleString("en-MY",{maximumFractionDigits:2})}</td></tr>`).join("")}</tbody></table></div>${R.note?`<p class="note">${esc(R.note)}</p>`:""}</div>`}
-function prodCard(){return prodCard0()+perfCard()}
+const HPFB_T=[[80000,3],[110000,4],[140000,5],[170000,6],[200000,7],[230000,8]];
+function hpfbInfo(){const H=S.hpfb||{y:String(new Date().getFullYear()),nbaci:0,asOf:""};const v=+H.nbaci||0;let cur=null;for(const t of HPFB_T)if(v>=t[0])cur=t;const nx=HPFB_T.find(t=>v<t[0])||null;
+ const ps=persSum(),r=ps&&ps.rates||{},p1=r.y1!=null?+r.y1:null,p2=r.y2!=null?+r.y2:null,ok1=p1!=null&&p1>=90,ok2=p2!=null&&p2>=80;
+ return{v,cur,nx,gap:nx?nx[0]-v:0,p1,p2,ok1,ok2,pAsOf:ps&&ps.asOf,asOf:H.asOf,y:H.y}}
+function hpfbCard(){const I=hpfbInfo();if(!I)return"";const base=I.cur?I.cur[0]:0,top=I.nx?I.nx[0]:base,pct=I.nx?Math.min(100,(I.v-(I.cur?I.cur[0]:0))/(top-(I.cur?I.cur[0]:0))*100):100;
+ const chk=(ok,txt,val)=>`<div class="trh" style="margin-top:4px"><span>${ok?"✅":"⚠️"} ${txt}</span><b>${val==null?"–":val.toFixed(2)+"%"}</b></div>`;
+ return `<div class="card"><div class="hrow"><h2 style="margin:0">HPFB ${esc(I.y)}</h2><span class="pill" style="background:${I.cur?"var(--r2)":"var(--r3)"}">${I.cur?"Tier "+I.cur[1]+"%":"Belum capai tier"}</span></div>
+ <div class="kv" style="margin-top:10px"><div style="background:var(--sun);color:#3b2a00"><span class="num">${nf(I.v)}</span><small style="color:#5c4300">Nett NBACI HPFB${I.asOf?" ("+dlabel(I.asOf)+")":""}</small></div><div><span class="num">${I.nx?nf(I.gap):"Max"}</span><small>${I.nx?"Lagi ke tier "+(I.nx[0]/1000)+"K ("+I.nx[1]+"%)":"Tier tertinggi 8%"}</small></div></div>
+ <div class="prog" style="margin-top:8px"><i style="width:${pct}%;background:${I.cur?"var(--r2)":"var(--sky)"}"></i></div>
+ <p class="note" style="margin:10px 0 2px"><b>Syarat persistency</b>${I.pAsOf?" (laporan "+dlabel(I.pAsOf)+")":""}: HPFB dibayar bila salah satu atau kedua-dua capai.</p>
+ ${chk(I.ok1,"Persistency tahun 1 ≥ 90%",I.p1)}${chk(I.ok2,"Persistency tahun 2 ≥ 80%",I.p2)}
+ ${!I.ok1&&!I.ok2?`<p class="note" style="color:var(--r0)">Walaupun tier dicapai, HPFB tak dibayar selagi persistency belum capai syarat. Follow-up sijil tertunggak di bahagian Persistency.</p>`:""}
+ <div class="trh" style="margin-top:10px"><span class="note">Update Nett NBACI HPFB (dari skrin Agent Nett NBACI For HPFB)</span><input data-hpfb="1" value="${I.v||""}" inputmode="decimal" style="width:110px;min-height:36px;padding:4px 8px" aria-label="Nett NBACI HPFB"></div>
+ <p class="note" style="margin-top:8px">Tier (2020 ke atas): 80K = 3%, 110K = 4%, 140K = 5%, 170K = 6%, 200K = 7%, 230K = 8% caruman tahun ke-2, 3 & 4. Sumber: slaid Compensation & Benefits 2021. Sahkan tier terkini dengan pengurus.</p></div>`}
+function prodCard(){return prodCard0()+hpfbCard()+perfCard()}
 function prodCard0(){const P=PROD(),hist=snapsSorted().reverse();
  const form=s=>`<div style="margin-bottom:10px"><label class="btn pri filebtn">${MS.ocr?esc(MS.ocr):"📷 Isi automatik dari screenshot"}<input type="file" id="ocrf" accept="image/*" ${MS.ocr?"disabled":""}></label>${MS.ocrMsg?`<p class="note">${MS.ocrMsg}</p>`:`<p class="note">Screenshot skrin <b>Agent Total Production Credit (with Repricing)</b> dari portal PruBSN. Pastikan baris kod agent anda nampak jelas. Angka akan diisi sendiri; semak sebelum simpan.</p>`}</div><form class="grid" data-form="prod">
  <div><label>As at</label><input name="asOf" type="date" value="${esc(s?s.asOf:TODAY())}" required></div><div><label>Rank dalam unit</label><input name="rank" inputmode="numeric" value="${s&&s.rank||""}"></div>
@@ -1230,6 +1245,7 @@ function mergeRemote(rem){
  for(const y in rem.monthly||{})if(!S.monthly[y]||(!tot(S.monthly[y])&&tot(rem.monthly[y])))S.monthly[y]=rem.monthly[y];
  if(rem.av){S.av=S.av||{};for(const k of["photo","full","code","aid","name"])if(!S.av[k]&&rem.av[k])S.av[k]=rem.av[k]}
  if(!S.rate&&rem.rate)S.rate=rem.rate;
+ if(rem.hpfb&&(!S.hpfb||String(rem.hpfb.asOf)>String(S.hpfb.asOf)))S.hpfb=rem.hpfb;
  if(rem.perf&&(!S.perf||String(rem.perf.asOf)>String(S.perf.asOf)))S.perf=rem.perf;
  if(rem.cpdPortal&&(!S.cpdPortal||String(rem.cpdPortal.asOf)>String(S.cpdPortal.asOf)))S.cpdPortal=rem.cpdPortal;
 }
@@ -1255,8 +1271,8 @@ function migrate(){let ch=false;
  if(!S.mig8){const a=S.vb.find(v=>v.id==="vb5");if(a)delete a.x;S.mig8=true;ch=true}
  if(!S.mig7){const i=S.vb.findIndex(v=>v.id==="vb5");if(i>0)S.vb.unshift(S.vb.splice(i,1)[0]);S.mig7=true;ch=true}
  if(!S.mig10){const T=new Set(S.tomb||[]),seen=new Set();
-  S.money=(S.money||[]).filter(x=>{const k=[x.type,x.date,x.amt].join("|");if(seen.has(k)){T.add(x.id);return false}seen.add(k);return true});
-  for(const key of["snaps","persSum"]){const s2=new Set();S[key]=(S[key]||[]).filter(x=>{if(s2.has(x.asOf)){T.add(x.id);return false}s2.add(x.asOf);return true})}
+  S.money=(S.money||[]).slice().sort((p,q)=>String(p.id).localeCompare(String(q.id))).filter(x=>{const k=[x.type,x.date,x.amt].join("|");if(seen.has(k)){T.add(x.id);return false}seen.add(k);return true});
+  for(const key of["snaps","persSum"]){const s2=new Set();S[key]=(S[key]||[]).slice().sort((p,q)=>String(p.id).localeCompare(String(q.id))).filter(x=>{if(s2.has(x.asOf)){T.add(x.id);return false}s2.add(x.asOf);return true})}
   S.tomb=[...T].slice(-500);
   S.mig10=true;ch=true}
  if(!S.mig3){checkBadges();S.mig3=true;ch=true}
@@ -1325,6 +1341,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("change",async e=>{
  if(e.target.dataset.cpv!==undefined){const[id,pi,ci]=e.target.dataset.cpv.split("|"),c=S.contests.find(x=>x.id===id);if(c){const was=cdone(c);c.paths[+pi].cp[+ci].v=e.target.value.trim()===""?null:num(e.target.value);commit();if(!was&&cdone(c))celebrate("Contest achieved!",`${c.n}: syarat dah lepas. Well done!`,["+200 coins"]);else snd("tap")}return}
+ if(e.target.dataset.hpfb!==undefined){const v=num(e.target.value);if(v!=null&&!isNaN(v)){S.hpfb=Object.assign({y:String(new Date().getFullYear())},S.hpfb||{},{nbaci:v,asOf:TODAY()});commit();snd("tap");toast("Nett NBACI HPFB dikemas kini")}return}
  if(e.target.dataset.pcv!==undefined){const[id,wi,k]=e.target.dataset.pcv.split("|"),c=S.contests.find(x=>x.id===id);if(c&&c.weeks&&c.weeks[+wi]){c.weeks[+wi]["v"+k]=e.target.value.trim()===""?null:num(e.target.value);commit();snd("tap")}return}
  if(e.target.dataset.tierv!==undefined){const c=S.contests.find(x=>x.id===e.target.dataset.tierv);if(c){c.v=e.target.value.trim()===""?null:num(e.target.value);commit();snd("tap")}return}
  if(e.target.dataset.creq!==undefined){const[id,i]=e.target.dataset.creq.split("|"),c=S.contests.find(x=>x.id===id);if(c){const was=cdone(c);c.req[+i].done=e.target.checked;commit();if(!was&&cdone(c))celebrate("Contest achieved!",`${c.n}: semua syarat lengkap. Well done!`,["+200 coins"]);else snd(e.target.checked?"coin":"down")}return}
